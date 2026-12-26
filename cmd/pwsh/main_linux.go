@@ -61,6 +61,13 @@ func run() error {
 		return err
 	}
 	exe := filepath.Join(cache, "pwsh")
+	// Use a plain ASCII OSC 0 title for terminal emulators that decode titles
+	// separately from UTF-8 console text. Never emit it into commands or pipes.
+	if interactive && len(os.Args) == 1 && term.IsTerminal(int(os.Stdout.Fd())) {
+		if name := os.Getenv("TERM"); name != "" && name != "dumb" && name != "linux" {
+			fmt.Fprint(os.Stdout, "\x1b]0;PwshLink - PowerShell 7\a")
+		}
+	}
 	return syscall.Exec(exe, append([]string{exe}, os.Args[1:]...), os.Environ())
 }
 

@@ -1,14 +1,15 @@
 package link
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/sys/unix"
@@ -19,20 +20,49 @@ import (
 type Prompt func(message string, secret bool) (string, error)
 
 func TerminalPrompt(message string, secret bool) (string, error) {
-	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	tty, err := os.OpenFile("/dev/tty", os.O_RDWR|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return "", errors.New("请先在交互终端中连接")
 	}
 	defer tty.Close()
-	fmt.Fprint(tty, message)
-	if secret {
-		b, err := term.ReadPassword(int(tty.Fd()))
-		fmt.Fprintln(tty)
-		defer clear(b)
-		return string(b), err
+	return promptTTY(tty, message, secret, time.Minute)
+}
+
+// PSReadLine may leave ICRNL and ECHO off. The SSH child also inherits a
+// suppressed SIGINT. Read CR/LF and Ctrl+C as keys, then give the terminal back.
+func promptTTY(tty *os.File, message string, secret bool, timeout time.Duration) (string, error) {
+	fd := int(tty.Fd())
+	state, err := term.MakeRaw(fd)
+	if err != nil {
+		return "", err
 	}
-	s, err := bufio.NewReader(tty).ReadString('\n')
-	return strings.TrimSpace(s), err
+	defer term.Restore(fd, state)
+	if err := tty.SetReadDeadline(time.Now().Add(timeout)); err != nil {
+		return "", err
+	}
+	if _, err := io.WriteString(tty, strings.ReplaceAll(message, "\n", "\r\n")); err != nil {
+		return "", err
+	}
+	console := term.NewTerminal(tty, "")
+	var answer string
+	if secret {
+		answer, err = console.ReadPassword("")
+	} else {
+		answer, err = console.ReadLine()
+		answer = strings.TrimSpace(answer)
+	}
+	if err != nil {
+		fmt.Fprint(tty, "\r\n")
+		switch {
+		case errors.Is(err, io.EOF):
+			return "", errors.New("输入已取消")
+		case errors.Is(err, os.ErrDeadlineExceeded):
+			return "", errors.New("输入超时，已取消连接")
+		default:
+			return "", err
+		}
+	}
+	return answer, nil
 }
 
 func checkPin(data []byte, addr, fp string) (bool, error) {
@@ -82,7 +112,7 @@ func (c *Client) verify(key ssh.PublicKey) error {
 	if c.ask == nil {
 		return fmt.Errorf("尚未信任 %s（%s），请先在交互终端连接", addr, fp)
 	}
-	choice, err := c.ask(fmt.Sprintf("\n%s 的主机指纹：%s\n核对后选择 [1] 仅本次信任 / [2] 永久信任 / [回车] 拒绝：", addr, fp), false)
+	choice, err := c.ask(fmt.Sprintf("\n%s 的主机指纹：%s\n核对指纹后输入数字并回车（Ctrl+C 取消）：[1] 仅本次信任 / [2] 永久信任 / [回车] 拒绝：", addr, fp), false)
 	if err != nil {
 		return err
 	}
