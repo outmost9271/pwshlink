@@ -1,0 +1,5 @@
+{
+  "listen_ips": ["0.0.0.0", "::"],
+  "port": 22,
+  "key_user": "pwshlink"
+}

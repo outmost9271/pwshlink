@@ -1,0 +1,6 @@
+*
+!.gitignore
+!.pi-skill-path
+!SKILL.md
+!cli/
+!cli/pwsh

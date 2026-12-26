@@ -1,0 +1,32 @@
+# Generated assets and local toolchains
+/internal/bundle/assets/
+/dist/
+/.build/
+*.exe
+*.zip
+*.tar.gz
+*.test
+coverage.out
+
+# Runtime state, including profiles nested inside a skill
+/pwsh-client/
+/pwsh-server/
+**/pwsh-client/config.json
+**/pwsh-server/config.json
+/skills/*/pwsh-client/
+/skills/*/runtime/
+/skills/*/cli/runtime/
+config.json
+users.json
+id_*
+host_key*
+*.key
+*.pub
+*.pem
+*.pfx
+authorized_keys*
+known_hosts*
+*.sha256.local
+.env*
+*.log
+.DS_Store

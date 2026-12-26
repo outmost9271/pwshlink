@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+base=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+export PWSHLINK_CLIENT_DIR="$base/pwsh-client"
+exec "$base/runtime/pwsh" "$@"
