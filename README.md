@@ -66,6 +66,7 @@ try {
 | `cmd/` | 客户端、服务端、账号工具和客户端内部 SSH 传输进程的入口 |
 | `internal/link/` | 配置、密钥、主机信任、SSH 认证、会话生命周期和测试 |
 | `internal/bundle/` | 运行时嵌入、完整性检查和解压 |
+| `internal/rundir/` | Windows 服务端临时目录、权限保护和异常退出后的回收 |
 | `examples/` | 不含凭据的客户端和服务端配置示例 |
 | `scripts/` | 构建、测试和技能安装脚本 |
 | `skills/pwshlink/` | 可选的 Pi 技能模板，不含运行时、私钥或本地配置 |

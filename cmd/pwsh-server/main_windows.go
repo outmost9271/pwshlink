@@ -5,51 +5,22 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"flag"
-	"fmt"
 	"log"
 	"os"
 	"os/signal"
 	"os/user"
 	"path/filepath"
 	"syscall"
-	"unsafe"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/sys/windows"
 
 	"github.com/outmost9271/pwshlink/internal/bundle"
 	"github.com/outmost9271/pwshlink/internal/link"
+	"github.com/outmost9271/pwshlink/internal/rundir"
 )
-
-// Never extract an elevated runtime to a directory writable by non-elevated processes.
-func runtimeDir(admin bool) (string, error) {
-	if !admin {
-		return os.MkdirTemp("", "PwshLink-run-")
-	}
-	parent, err := windows.KnownFolderPath(windows.FOLDERID_ProgramData, 0)
-	if err != nil {
-		return "", err
-	}
-	nonce := make([]byte, 16)
-	if _, err := rand.Read(nonce); err != nil {
-		return "", err
-	}
-	dir := filepath.Join(parent, fmt.Sprintf("PwshLink-run-%x", nonce))
-	path, err := windows.UTF16PtrFromString(dir)
-	if err != nil {
-		return "", err
-	}
-	sd, err := windows.SecurityDescriptorFromString("O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
-	if err != nil {
-		return "", err
-	}
-	sa := windows.SecurityAttributes{SecurityDescriptor: sd}
-	sa.Length = uint32(unsafe.Sizeof(sa))
-	return dir, windows.CreateDirectory(path, &sa)
-}
 
 func run() error {
 	base, err := filepath.Abs(link.ServerFolder)
@@ -78,15 +49,17 @@ func run() error {
 		return err
 	}
 	defer ls.Close()
-	dir, err := runtimeDir(admin)
+	runDir, err := rundir.New(admin)
 	if err != nil {
 		return err
 	}
+	dir := runDir.Path()
 	defer func() {
-		if err := os.RemoveAll(dir); err != nil {
-			log.Printf("请检查临时目录 %s：%v", dir, err)
+		if err := runDir.Close(); err != nil {
+			log.Printf("清理运行时目录 %s 失败：%v", dir, err)
 		}
 	}()
+	log.Println("运行时目录：", dir)
 	if err := bundle.ExtractServer(dir); err != nil {
 		return err
 	}

@@ -18,6 +18,18 @@ go test ./...
 
 集成测试使用临时配置、临时密钥、本机回环地址及真实的 `pwsh -sshs`。覆盖公钥与密码登录、主机信任、双栈连接、命令行覆盖、对象传输和文件往返。Windows 的 DPAPI、作业对象、实际网络策略和控制台行为仍需在 Windows 实机核对。生成的 Windows 文件未做代码签名。
 
+Windows 临时目录测试不依赖嵌入的 PowerShell 包。可在 Windows 上运行 `go test -count=1 ./internal/rundir`，也可在 Linux 交叉编译后将测试程序复制到 Windows 上的可信目录运行：
+
+```bash
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go test -c -o rundir.test.exe ./internal/rundir
+```
+
+```powershell
+.\rundir.test.exe '-test.v'
+```
+
+测试在独立目录内验证并发启动、模拟异常退出、文件占用后的重试以及对无标记目录和重解析点的保护，不会回收真实服务端目录。管理员专用检查需要以管理员权限运行。
+
 ## 依赖来源
 
 - [PowerShell 7.6.11 官方发行包](https://github.com/PowerShell/PowerShell/releases/tag/v7.6.11)：保留原包中的 `LICENSE.txt` 和 `ThirdPartyNotices.txt`。
